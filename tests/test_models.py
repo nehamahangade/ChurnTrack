@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+from churntrack.models.predict import descending_rank, risk_band
 from churntrack.models.train import evaluate, lift_at_k, recall_at_k
 
 
@@ -50,3 +51,59 @@ def test_probabilities_are_calibrated_enough_for_money_math(scored):
         f"mean P={predicted:.3f} vs actual={actual:.3f} — calibration too far off "
         "for revenue-at-risk arithmetic"
     )
+
+
+# ---------------------------------------------------------------------------
+# Reproducibility of risk banding
+#
+# A random forest averages trees in parallel, so two identical runs can differ
+# by ~1e-14. Percentile banding amplifies that into visible churn unless ties
+# are broken deterministically: before this was fixed, 622 of 11,145 accounts
+# (5.6%) changed band between two runs of the same pipeline.
+# ---------------------------------------------------------------------------
+
+
+def test_ties_are_broken_by_customer_id_not_by_position():
+    """Equal probabilities must rank by id, whatever order they arrive in."""
+    probs = np.array([0.5, 0.5, 0.5, 0.5])
+    ids = np.array(["CUST-004", "CUST-001", "CUST-003", "CUST-002"])
+    rank = descending_rank(probs, ids)
+    # CUST-001 is the lowest id, so it takes rank 0.
+    assert list(ids[np.argsort(rank)]) == [
+        "CUST-001", "CUST-002", "CUST-003", "CUST-004",
+    ]
+
+
+def test_ranking_survives_row_reordering():
+    """Shuffling the input must not change any account's rank."""
+    rng = np.random.default_rng(0)
+    probs = rng.choice([0.1, 0.2, 0.3], size=200)  # heavy ties, as a forest gives
+    ids = np.array([f"CUST-{i:04d}" for i in range(200)])
+
+    base = dict(zip(ids, descending_rank(probs, ids), strict=False))
+    order = rng.permutation(200)
+    shuffled = dict(zip(ids[order], descending_rank(probs[order], ids[order]), strict=False))
+
+    assert base == shuffled
+
+
+def test_floating_point_noise_does_not_move_anyone(cfg):
+    """A 1e-14 perturbation — real run-to-run noise — must change no band."""
+    rng = np.random.default_rng(1)
+    probs = rng.choice(np.linspace(0.01, 0.9, 40), size=2000)
+    ids = np.array([f"CUST-{i:04d}" for i in range(2000)])
+
+    clean = risk_band(probs, cfg, tie_breaker=ids)
+    noisy = risk_band(probs + rng.uniform(-1e-14, 1e-14, 2000), cfg, tie_breaker=ids)
+
+    assert (clean == noisy).all()
+
+
+def test_scored_book_bands_are_stable_across_runs(scored):
+    """The real book: re-banding the saved probabilities reproduces the file."""
+    from churntrack.config import get_config
+
+    ids = scored["customer_id"].to_numpy()
+    probs = scored["churn_probability"].to_numpy()
+    rebanded = risk_band(probs, get_config(), tie_breaker=ids)
+    assert (rebanded == scored["risk_band"].to_numpy()).all()

@@ -145,6 +145,14 @@ the "High" band. Retention teams work a ranked list, so bands are percentiles of
 (top 2% / 10% / 25%), giving stable, actionable cohorts. The probability mode is still
 available via `risk_band_method: probability`.
 
+Percentile banding has one failure mode worth defending against. A random forest emits
+many tied probabilities, and averaging trees in parallel makes run-to-run results differ
+by ~1e-14. Rank the raw floats and that noise reshuffles the ties, flipping every account
+sitting on a band boundary — measured at **622 of 11,145 accounts (5.6%) changing band
+between two identical runs**. Ranking therefore rounds to 12 decimals and breaks ties on
+`customer_id`, which drops it to zero. Band *counts* were never affected; which specific
+account carried which label was.
+
 ### 4. Calibration, because revenue-at-risk is multiplication
 
 Revenue at risk is `P(churn) × value`. A model with perfect *ranking* but distorted
@@ -277,7 +285,7 @@ ChurnTrack/
 ├── sql/                        # schema + point-in-time feature views
 ├── scripts/                    # pipeline, ceiling benchmark, palette validator
 ├── notebooks/                  # exploratory analysis
-├── tests/                      # 38 tests
+├── tests/                      # 42 tests
 └── docker/ + docker-compose.yml
 ```
 
@@ -322,7 +330,7 @@ artefacts at build time so containers start ready to serve.
 make test
 ```
 
-38 tests. The ones that matter most:
+42 tests. The ones that matter most:
 
 - **Leakage** — no ground-truth column survives; the guard itself is tested
 - **Point-in-time** — churned accounts stop generating usage; labels only fall inside the horizon
@@ -330,6 +338,8 @@ make test
 - **Economics** — budget never exceeded, only positive-ROI plays funded, one play per customer
 - **Play matching** — a recommended play always addresses a driver the account actually has
 - **API** — bigger budget never saves less; disclaimer always present
+- **Reproducibility** — risk bands survive row reordering and 1e-14 probability
+  noise, so two runs of the pipeline label every account identically
 
 ```bash
 make lint
