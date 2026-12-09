@@ -117,7 +117,7 @@ async def lifespan(app: FastAPI):
     except Exception as exc:  # pragma: no cover
         state.ready = False
         state.error = str(exc)
-        log.error(f"startup failed: {exc}. Run `make pipeline` to build artefacts.")
+        log.error(f"startup failed: {exc}. Run `python scripts/run_pipeline.py` to build artefacts.")
     yield
 
 
@@ -139,7 +139,7 @@ def _require_ready() -> None:
     if not state.ready:
         raise HTTPException(
             status_code=503,
-            detail=f"Artefacts not loaded ({state.error}). Run `make pipeline` first.",
+            detail=f"Artefacts not loaded ({state.error}). Run `python scripts/run_pipeline.py` first.",
         )
 
 
@@ -285,7 +285,7 @@ def high_risk(
 def customer_detail(customer_id: str) -> dict:
     _require_ready()
     if state.recommendations is None:
-        raise HTTPException(503, "Recommendations not built. Run `make recommend`.")
+        raise HTTPException(503, "Recommendations not built. Run `python scripts/run_pipeline.py --only recommend`.")
     payload = state.recommender.explain_customer(
         customer_id, state.recommendations, state.drivers
     )
@@ -316,7 +316,7 @@ def portfolio() -> dict:
 def global_drivers() -> dict:
     _require_ready()
     if state.global_importance is None:
-        raise HTTPException(503, "SHAP artefacts not built. Run `make explain`.")
+        raise HTTPException(503, "SHAP artefacts not built. Run `python scripts/run_pipeline.py --only explain`.")
     return {
         "driver_families": state.global_importance.to_dict("records"),
         "disclaimer": DISCLAIMER,
@@ -333,7 +333,7 @@ def optimize_campaign(
     rec = state.recommender
     candidates = rec.candidate_table(state.scored, state.drivers)
     if candidates.empty:
-        raise HTTPException(503, "No play candidates. Run `make explain` first.")
+        raise HTTPException(503, "No play candidates. Run `python scripts/run_pipeline.py --only explain` first.")
     best = rec.best_play_per_customer(candidates)
     allocated = rec.allocate_budget(best, budget=budget, min_roi=min_roi)
     return rec.campaign_summary(allocated, budget=budget)

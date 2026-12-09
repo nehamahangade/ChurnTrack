@@ -35,7 +35,7 @@ def test_trained_model_beats_random(cfg):
     path = cfg.reports_dir / "model_metrics.json"
     if not path.exists():
         import pytest
-        pytest.skip("models not trained — run `make train`")
+        pytest.skip("models not trained — run `python scripts/run_pipeline.py --only train`")
     m = json.loads(path.read_text())
     for name, metrics in m["metrics"].items():
         assert metrics["roc_auc"] > 0.65, f"{name} barely beats chance"

@@ -24,7 +24,7 @@ def _maybe(path: Path):
     try:
         return load_table(path)
     except FileNotFoundError:
-        pytest.skip(f"{path.name} not built — run `make pipeline`")
+        pytest.skip(f"{path.name} not built — run `python scripts/run_pipeline.py`")
 
 
 @pytest.fixture(scope="session")

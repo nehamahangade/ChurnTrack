@@ -58,7 +58,7 @@ def load_table(path: Path) -> pd.DataFrame:
     if csv_path.exists():
         return pd.read_csv(csv_path)
     raise FileNotFoundError(
-        f"No table at {path} (or {csv_path}). Run `make pipeline` to build it."
+        f"No table at {path} (or {csv_path}). Run `python scripts/run_pipeline.py` to build it."
     )
 
 

@@ -14,7 +14,7 @@ def client():
         pytest.skip(f"API not importable: {exc}")
     with TestClient(m.app) as c:
         if not c.get("/health").json()["artefacts_loaded"]:
-            pytest.skip("artefacts not built — run `make pipeline`")
+            pytest.skip("artefacts not built — run `python scripts/run_pipeline.py`")
         yield c
 
 

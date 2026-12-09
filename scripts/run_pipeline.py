@@ -82,8 +82,8 @@ def main() -> None:
 
     banner(log, f"PIPELINE COMPLETE in {time.time() - t0:.1f}s")
     log.info("Next:")
-    log.info("   make api    →  http://localhost:8000/docs")
-    log.info("   make app    →  http://localhost:8501")
+    log.info("   uvicorn api.main:app --reload    →  http://localhost:8000/docs")
+    log.info("   streamlit run app/streamlit_app.py    →  http://localhost:8501")
 
 
 if __name__ == "__main__":

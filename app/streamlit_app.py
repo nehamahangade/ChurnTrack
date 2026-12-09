@@ -146,7 +146,7 @@ try:
     cfg, scored, drivers, recs, families, gimp, comparison, test_preds = load_all()
 except FileNotFoundError as exc:
     st.error(
-        f"**Artefacts missing.** {exc}\n\nRun the pipeline first:\n\n```bash\nmake pipeline\n```"
+        f"**Artefacts missing.** {exc}\n\nRun the pipeline first:\n\n```bash\npython scripts/run_pipeline.py\n```"
     )
     st.stop()
 
@@ -421,7 +421,7 @@ elif page == "Accounts":
         with dr:
             st.markdown("##### Recommended action")
             if recs is None:
-                st.info("Run `make recommend` to generate retention plays.")
+                st.info("Run `python scripts/run_pipeline.py --only recommend` to generate retention plays.")
             else:
                 r = recs[recs.customer_id == cid]
                 if r.empty:
@@ -449,7 +449,7 @@ elif page == "Drivers":
                "families the retention playbook can act on.")
 
     if families is None:
-        st.warning("SHAP artefacts missing. Run `make explain`.")
+        st.warning("SHAP artefacts missing. Run `python scripts/run_pipeline.py --only explain`.")
         st.stop()
 
     fam = families.sort_values("mean_abs_shap", ascending=False)
@@ -691,7 +691,7 @@ else:
                "lift are the honest metrics — ROC-AUC flatters everything.")
 
     if comparison is None:
-        st.warning("Model comparison missing. Run `make train`.")
+        st.warning("Model comparison missing. Run `python scripts/run_pipeline.py --only train`.")
         st.stop()
 
     comp = comparison.copy()
@@ -749,7 +749,7 @@ else:
     st.divider()
     st.subheader("Gain curve — how much of the churn you catch by contacting the top N%")
     if test_preds is None:
-        st.warning("Held-out predictions missing. Re-run `make train`.")
+        st.warning("Held-out predictions missing. Re-run `python scripts/run_pipeline.py --only train`.")
         st.stop()
     # Drawn from the HELD-OUT test split only. Using the full scored book would
     # include training rows, which a Random Forest ranks almost perfectly — the

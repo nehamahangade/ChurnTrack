@@ -23,7 +23,7 @@ log = get_logger(__name__)
 def load_model(cfg: Config, name: str = "best_model") -> dict:
     path: Path = cfg.models_dir / f"{name}.joblib"
     if not path.exists():
-        raise FileNotFoundError(f"Model not found: {path}. Run `make train` first.")
+        raise FileNotFoundError(f"Model not found: {path}. Run `python scripts/run_pipeline.py --only train` first.")
     return joblib.load(path)
 
 

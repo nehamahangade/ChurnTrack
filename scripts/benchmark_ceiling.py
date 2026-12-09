@@ -70,7 +70,7 @@ def main() -> None:
         model_auc = m["metrics"][best]["roc_auc"]
         model_pr = m["metrics"][best]["pr_auc"]
     except FileNotFoundError:
-        log.warning("model metrics not found — run `make train` first")
+        log.warning("model metrics not found — run `python scripts/run_pipeline.py --only train` first")
         return
 
     base = float(y.mean())
