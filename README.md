@@ -1,20 +1,30 @@
 # ChurnTrack
 
-Customer Churn Prediction & Retention Analytics
+**End-to-end customer churn prediction and retention recommendation system.**
 
-From subscription behaviour to a funded retention plan
+Most churn projects stop at a probability. A probability is not a decision. ChurnTrack
+answers the five questions a retention team actually has to resolve before spending money:
 
-Identify which accounts are likely to cancel, explain why, rank them by revenue at risk, and allocate a retention budget across the plays most likely to work.
+| Question | Where it's answered |
+|---|---|
+| Which customers are likely to leave? | Calibrated risk model + ranked book |
+| **Why** are they leaving? | Per-customer SHAP attributions, grouped into actionable driver families |
+| Which customers should we prioritise? | `P(churn) × CLV` — not probability, which sends you after cheap accounts |
+| How much revenue is at risk? | Discounted, margin-adjusted value at risk by band, segment and decile |
+| Which retention strategies should we test? | Driver→play matching, budget-constrained allocation, and the experiment that would validate it |
 
 Python · pandas · NumPy · scikit-learn · XGBoost · SHAP · SQLAlchemy · PostgreSQL · FastAPI · Streamlit · Plotly · Docker
 
-Educational application using simulated data. Every uplift figure in this project is a modelling assumption, not a measured result. The project does not claim savings it cannot evidence, and its estimates should not guide commercial retention spending.
+> **⚠️ On the business numbers.** The data is **simulated** and every uplift figure is a
+> **modelling assumption**, not a measured result. The retention planner reports the holdout
+> test that *would* turn those assumptions into evidence — and reports that it is currently
+> **underpowered** at a 20% minimum detectable effect. That honesty is the point.
+
+---
 
 ## Overview
 
-Most churn projects stop at a probability. A probability is not a decision. A retention team has to resolve five questions before it can spend money, and a ranked list of risk scores answers only the first.
-
-This project connects four capabilities:
+The project connects four capabilities, and a ranked list of risk scores delivers only the first:
 
 - **Predict**: estimate each account's probability of cancelling within the next three months, calibrated so the number means what it says.
 - **Explain**: attribute each prediction to the behaviours that drove it, grouped into driver families a team can act on.

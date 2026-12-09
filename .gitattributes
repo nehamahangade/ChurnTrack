@@ -1,0 +1,8 @@
+# GitHub's language bar only counts languages Linguist classifies as
+# "programming" or "markup". SQL is classified as "data" and is therefore
+# hidden by default, and Dockerfile.<suffix> does not match Linguist's
+# filename rules. Both are real, hand-written parts of this project, so
+# both are surfaced here.
+
+*.sql linguist-detectable=true
+docker/Dockerfile.* linguist-language=Dockerfile
