@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+FROM python:3.11-slim AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/src
+
+WORKDIR /app
+
+# libgomp1 is required by XGBoost/LightGBM at runtime.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential libgomp1 curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Dependencies first so the layer caches across code edits.
+COPY requirements.txt .
+RUN pip install --upgrade pip && pip install -r requirements.txt
+
+COPY src/      ./src/
+COPY api/      ./api/
+COPY config/   ./config/
+COPY sql/      ./sql/
+COPY scripts/  ./scripts/
+
+# Build artefacts at image build time so the container starts ready to serve.
+RUN python scripts/run_pipeline.py
+
+RUN useradd --create-home --uid 1000 churn && chown -R churn:churn /app
+USER churn
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://localhost:8000/health || exit 1
+
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

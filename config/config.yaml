@@ -1,0 +1,238 @@
+# ===========================================================================
+#  ChurnTrack — central configuration
+#  Every stage of the pipeline reads from here. Change values, re-run
+#  `make pipeline`, and the whole system updates consistently.
+# ===========================================================================
+
+project:
+  name: ChurnTrack
+  random_seed: 42
+
+# --------------------------------------------------------------------------
+# Synthetic data simulation
+# --------------------------------------------------------------------------
+# The generator mimics a mid-market SaaS/telecom subscription business.
+# Churn is NOT random: it is produced by a latent hazard model driven by
+# the behavioural drivers below, so SHAP has real signal to recover.
+simulation:
+  n_customers: 20000
+  observation_months: 24          # months of history per customer
+  snapshot_date: "2026-12-01"     # "today" for the feature store
+  churn_definition_days: 60       # no activity / cancelled within N days = churned
+  base_monthly_churn_hazard: 0.005
+  # Global damping on the driver contributions to the monthly log-odds.
+  # Tuned so the book retains ~2%/month, matching real subscription businesses.
+  hazard_scale: 0.75
+
+  # Deterioration shocks ------------------------------------------------
+  # Real accounts rarely decay linearly. They get hit by a trigger event:
+  # the internal champion leaves, a migration stalls, an outage burns trust.
+  # After a shock, health decays geometrically and the account becomes
+  # visibly unhealthy over the following months. This is what makes recent
+  # behavioural change — not just static traits — the dominant churn signal.
+  shock_monthly_prob: 0.035
+  shock_decay: 0.78
+  shock_hazard_weight: 0.55
+  # Features are built from data STRICTLY BEFORE the cutoff; the label is
+  # "churned during the N months after the cutoff". This prevents leakage.
+  prediction_horizon_months: 3
+  n_feature_modules: 12
+
+  plans:
+    Basic:      {share: 0.42, mrr: 29.0,  seats: 3}
+    Standard:   {share: 0.33, mrr: 79.0,  seats: 10}
+    Professional: {share: 0.18, mrr: 199.0, seats: 25}
+    Enterprise: {share: 0.07, mrr: 599.0, seats: 100}
+
+  contracts:
+    Month-to-month: 0.52
+    One year:       0.31
+    Two year:       0.17
+
+  # Multiplicative effect on the monthly churn hazard (log-odds contributions)
+  hazard_weights:
+    support_tickets_90d:        0.165
+    unresolved_tickets:         0.300
+    login_frequency_decline:    0.420
+    feature_adoption_low:       0.260
+    payment_failures_90d:       0.380
+    nps_detractor:              0.340
+    contract_month_to_month:    0.520
+    tenure_protective:         -0.055   # per tenure-year, reduces hazard
+    price_increase_recent:      0.290
+    onboarding_incomplete:      0.310
+    seats_utilisation_low:      0.240
+    competitor_market_pressure: 0.120
+
+# --------------------------------------------------------------------------
+# Feature engineering
+# --------------------------------------------------------------------------
+features:
+  usage_trend_windows: [30, 90]
+  target_column: churned
+  id_column: customer_id
+  drop_columns:
+    - signup_date
+    - last_active_date
+    - churn_date
+    - cohort_month
+
+# --------------------------------------------------------------------------
+# Segmentation
+# --------------------------------------------------------------------------
+segmentation:
+  rfm_quantiles: 5
+  kmeans_clusters: 5
+  rfm_segments:
+    Champions:        {r: [4, 5], f: [4, 5], m: [4, 5]}
+    Loyal:            {r: [3, 5], f: [3, 5], m: [3, 5]}
+    Potential Loyalist: {r: [4, 5], f: [2, 3], m: [2, 3]}
+    At Risk:          {r: [1, 2], f: [3, 5], m: [3, 5]}
+    Cannot Lose Them: {r: [1, 2], f: [4, 5], m: [4, 5]}
+    Hibernating:      {r: [1, 2], f: [1, 2], m: [1, 2]}
+
+# --------------------------------------------------------------------------
+# Modelling
+# --------------------------------------------------------------------------
+modeling:
+  test_size: 0.20
+  validation_size: 0.20
+  stratify: true
+  cv_folds: 5
+  scoring: roc_auc
+  class_weight: balanced
+  calibrate: true                 # isotonic calibration -> trustworthy probabilities
+
+  models:
+    logistic_regression:
+      enabled: true
+      params:
+        C: 0.5
+        max_iter: 2000
+        solver: lbfgs
+        penalty: l2
+    random_forest:
+      enabled: true
+      params:
+        n_estimators: 400
+        max_depth: 12
+        min_samples_leaf: 20
+        max_features: sqrt
+        n_jobs: -1
+    xgboost:
+      enabled: true
+      # NOTE: scale_pos_weight is deliberately OFF. Re-weighting the positive
+      # class and then applying isotonic calibration distorts the probability
+      # surface twice; measured PR-AUC drops from 0.267 to 0.238 when it is on.
+      use_scale_pos_weight: false
+      params:
+        n_estimators: 500
+        max_depth: 3
+        learning_rate: 0.06
+        subsample: 0.90
+        colsample_bytree: 0.90
+        reg_lambda: 1.0
+        min_child_weight: 8
+        eval_metric: aucpr
+
+# --------------------------------------------------------------------------
+# Explainability
+# --------------------------------------------------------------------------
+explainability:
+  shap_background_size: 500
+  shap_sample_size: 20000   # cover the entire book: every customer needs a reason
+  top_n_drivers_per_customer: 5
+
+# --------------------------------------------------------------------------
+# Retention economics  (ALL FIGURES ARE SIMULATED ASSUMPTIONS)
+# --------------------------------------------------------------------------
+# These are modelling assumptions used for a what-if business case.
+# They are NOT measured results. Any uplift must be validated by a holdout
+# experiment before it can be claimed as real.
+retention:
+  gross_margin: 0.78              # contribution margin on subscription revenue
+  discount_rate_annual: 0.10
+  expected_remaining_months: 24   # horizon for CLV if the customer is saved
+
+  # Risk banding ---------------------------------------------------------
+  # Absolute probability cutoffs are the obvious choice and the wrong one:
+  # at an ~8% base rate a calibrated model almost never emits P>0.5, so the
+  # "High" band comes out empty. Retention teams work a ranked list, so we
+  # band by percentile of the book instead. Set method: probability to use
+  # the absolute cutoffs (kept below for reference).
+  risk_band_method: percentile      # percentile | probability
+
+  risk_band_percentiles:            # top X% of the ranked book
+    Critical: 0.02
+    High:     0.10
+    Medium:   0.25
+
+  risk_bands:
+    Critical: {min_prob: 0.40}
+    High:     {min_prob: 0.25}
+    Medium:   {min_prob: 0.12}
+    Low:      {min_prob: 0.00}
+
+  # Each play: cost per customer, ASSUMED relative churn reduction,
+  # and which SHAP driver families it addresses.
+  playbook:
+    executive_outreach:
+      label: "Executive business review"
+      cost_per_customer: 220.0
+      assumed_relative_uplift: 0.30
+      addresses: [nps_detractor, unresolved_tickets, support_tickets_90d]
+      min_mrr: 199.0
+    csm_health_call:
+      label: "CSM health check call"
+      cost_per_customer: 85.0
+      assumed_relative_uplift: 0.22
+      addresses: [login_frequency_decline, feature_adoption_low, seats_utilisation_low]
+      min_mrr: 0.0
+    onboarding_rescue:
+      label: "Re-onboarding / enablement sprint"
+      cost_per_customer: 140.0
+      assumed_relative_uplift: 0.28
+      addresses: [onboarding_incomplete, feature_adoption_low]
+      min_mrr: 0.0
+    billing_recovery:
+      label: "Dunning + payment method recovery"
+      cost_per_customer: 15.0
+      assumed_relative_uplift: 0.45
+      addresses: [payment_failures_90d]
+      min_mrr: 0.0
+    contract_incentive:
+      label: "Annual contract migration offer"
+      cost_per_customer: 0.0        # cost modelled as the discount below
+      discount_pct_of_annual: 0.12
+      assumed_relative_uplift: 0.35
+      addresses: [contract_month_to_month, price_increase_recent]
+      min_mrr: 0.0
+    support_escalation:
+      label: "Priority support escalation"
+      cost_per_customer: 60.0
+      assumed_relative_uplift: 0.25
+      addresses: [unresolved_tickets, support_tickets_90d]
+      min_mrr: 0.0
+    loyalty_credit:
+      label: "Service credit / goodwill discount"
+      cost_per_customer: 0.0
+      discount_pct_of_annual: 0.08
+      assumed_relative_uplift: 0.18
+      addresses: [price_increase_recent, nps_detractor]
+      min_mrr: 0.0
+
+  # Budget optimiser
+  campaign:
+    default_budget: 150000.0
+    min_expected_roi: 1.0           # only fund plays with ROI above this
+
+# --------------------------------------------------------------------------
+# Paths
+# --------------------------------------------------------------------------
+paths:
+  data_raw: data/raw
+  data_processed: data/processed
+  models: artifacts/models
+  explainers: artifacts/explainers
+  reports: artifacts/reports
+  figures: artifacts/figures

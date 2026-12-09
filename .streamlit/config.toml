@@ -1,0 +1,18 @@
+# Pinned to light so the chart palette is validated against a known surface.
+# The pastel-pink → burgundy palette in app/theme.py was checked with
+# scripts/validate_palette.py against the white chart surface (#ffffff);
+# a theme flip would invalidate those results.
+[theme]
+base = "light"
+primaryColor = "#ac2d56"              # burgundy accent
+backgroundColor = "#fdf4f7"           # palest pink page
+secondaryBackgroundColor = "#f9e9ef"  # sidebar / inputs
+textColor = "#321017"                 # deep burgundy ink
+font = "sans serif"
+
+[server]
+headless = true
+fileWatcherType = "auto"
+
+[browser]
+gatherUsageStats = false

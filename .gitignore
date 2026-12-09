@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environments
+.venv/
+venv/
+env/
+.env
+
+# Data & artifacts (regenerate with `make pipeline`)
+data/raw/*.csv
+data/raw/*.parquet
+data/processed/*.csv
+data/processed/*.parquet
+artifacts/models/*.joblib
+artifacts/models/*.json
+artifacts/explainers/*.joblib
+artifacts/explainers/*.npy
+artifacts/explainers/*.parquet
+artifacts/reports/*.json
+artifacts/reports/*.parquet
+artifacts/figures/*.png
+!**/.gitkeep
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Packaging
+dist/
+build/
+ChurnTrack.zip

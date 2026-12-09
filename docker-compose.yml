@@ -1,0 +1,59 @@
+# ===========================================================================
+#  ChurnTrack — local stack
+#     postgres   :5432   raw tables + SQL feature views
+#     api        :8000   FastAPI  (http://localhost:8000/docs)
+#     dashboard  :8501   Streamlit (http://localhost:8501)
+#
+#     docker compose up --build
+# ===========================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: churntrack-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-churntrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-churntrack_local}
+      POSTGRES_DB: ${POSTGRES_DB:-churntrack}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-churntrack}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: churntrack-api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-churntrack}:${POSTGRES_PASSWORD:-churntrack_local}@postgres:5432/${POSTGRES_DB:-churntrack}
+      RANDOM_SEED: "42"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.app
+    container_name: churntrack-dashboard
+    ports:
+      - "8501:8501"
+    environment:
+      CHURNTRACK_API_URL: http://api:8000
+      RANDOM_SEED: "42"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
