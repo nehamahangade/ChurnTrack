@@ -142,6 +142,16 @@ def risk_chip(band: str) -> str:
     return f"<span class='ct-chip' style='background:{T.RISK_RAMP.get(band, T.INK_MUTED)}'>{band}</span>"
 
 
+def accounts_heading(bands: list[str]) -> str:
+    """Name the Accounts page after whatever the band filter is showing."""
+    picked = [b for b in T.RISK_ORDER if b in bands]
+    if not picked or len(picked) == len(T.RISK_ORDER):
+        return "All accounts"
+    if len(picked) == 1:
+        return f"{picked[0]} risk accounts"
+    return f"{', '.join(picked[:-1])} and {picked[-1]} risk accounts"
+
+
 try:
     cfg, scored, drivers, recs, families, gimp, comparison, test_preds = load_all()
 except FileNotFoundError as exc:
@@ -340,7 +350,11 @@ if page == "Overview":
 # 2. ACCOUNTS
 # ==========================================================================
 elif page == "Accounts":
-    st.title("High-risk accounts")
+    # The heading has to follow the band filter — otherwise selecting "Low"
+    # leaves the page announcing "High-risk accounts" above 8,358 safe ones.
+    # Streamlit renders top to bottom, so reserve the slot and fill it once
+    # the filter has been read.
+    title_slot = st.empty()
     # NOTE: st.caption renders markdown, and markdown here treats $...$ as LaTeX.
     # Unescaped, "$29 account above a $600 one" renders as italic math garbage.
     st.caption("Ranked by lifetime value at risk — probability alone would put "
@@ -348,6 +362,7 @@ elif page == "Accounts":
 
     f1, f2, f3, f4 = st.columns([1, 1, 1, 1.4])
     bands = f1.multiselect("Risk band", T.RISK_ORDER, default=["Critical", "High"])
+    title_slot.title(accounts_heading(bands))
     segs = f2.multiselect("Segment", sorted(scored.rfm_segment.unique()))
     min_mrr = f3.number_input("Min MRR ($)", 0, 5000, 0, step=25)
     search = f4.text_input("Find account ID", placeholder="CUST-000123")
