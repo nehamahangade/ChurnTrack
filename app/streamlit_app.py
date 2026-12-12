@@ -351,9 +351,9 @@ if page == "Overview":
 # ==========================================================================
 elif page == "Accounts":
     # The heading has to follow the band filter — otherwise selecting "Low"
-    # leaves the page announcing "High-risk accounts" above 8,358 safe ones.
-    # Streamlit renders top to bottom, so reserve the slot and fill it once
-    # the filter has been read.
+    # would leave the page announcing "High-risk accounts" above 8,358 safe
+    # ones. Streamlit renders top to bottom, so reserve the slot and fill it
+    # once the filter has been read.
     title_slot = st.empty()
     # NOTE: st.caption renders markdown, and markdown here treats $...$ as LaTeX.
     # Unescaped, "$29 account above a $600 one" renders as italic math garbage.
@@ -361,7 +361,10 @@ elif page == "Accounts":
                r"a \$29 account above a \$600 one.")
 
     f1, f2, f3, f4 = st.columns([1, 1, 1, 1.4])
-    bands = f1.multiselect("Risk band", T.RISK_ORDER, default=["Critical", "High"])
+    # Opens on the whole book: an empty box means "no band filter", matching
+    # the Segment control beside it. Narrowing to Critical/High is one click.
+    bands = f1.multiselect("Risk band", T.RISK_ORDER,
+                           placeholder="All risk bands")
     title_slot.title(accounts_heading(bands))
     segs = f2.multiselect("Segment", sorted(scored.rfm_segment.unique()))
     min_mrr = f3.number_input("Min MRR ($)", 0, 5000, 0, step=25)
