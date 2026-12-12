@@ -28,6 +28,19 @@ artifacts/reports/*.parquet
 artifacts/figures/*.png
 !**/.gitkeep
 
+# ...except the seven tables the dashboard actually reads. Committing these
+# (1.1 MB of the 47 MB the pipeline produces) lets a fresh clone — and a
+# Streamlit Cloud deployment — serve the app without running the pipeline
+# first. Models, raw tables and the SHAP matrix stay out; nothing the
+# dashboard loads needs them.
+!data/processed/scored_customers.parquet
+!data/processed/customer_drivers.parquet
+!data/processed/retention_recommendations.parquet
+!data/processed/test_predictions.parquet
+!artifacts/reports/model_comparison.parquet
+!artifacts/reports/shap_driver_families.parquet
+!artifacts/reports/shap_global_importance.parquet
+
 # OS / IDE
 .DS_Store
 .idea/
