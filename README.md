@@ -2,6 +2,8 @@
 
 **End-to-end customer churn prediction and retention recommendation system.**
 
+**[Live dashboard →](https://churntracking.streamlit.app)**
+
 Most churn projects stop at a probability. A probability is not a decision. ChurnTrack
 answers the five questions a retention team actually has to resolve before spending money:
 
